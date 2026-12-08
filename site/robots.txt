@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://can-i-leave-early.netlify.app/sitemap.xml
