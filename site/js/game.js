@@ -8,6 +8,10 @@
   const SHARE_URL = 'https://can-i-leave-early.netlify.app/';
   const PENALTY = 30000;
   const HINT_AFTER = 15000;
+  // GamePix build only: tools/build.py --gamepix loads their SDK before this file. Elsewhere this is null.
+  const GPX = window.GamePix || null;
+  let gpxReady = false, gpxStarted = false, paused = false;
+  const gpxStart = () => { if (GPX && gpxReady && !gpxStarted) { gpxStarted = true; GPX.lifecycle.gameStart(); } };
 
   const now = () => (window.RA_NOW ? window.RA_NOW() : new Date());
   // ?day=N previews another day's rule set (dates/clock stay real).
@@ -226,7 +230,7 @@
   let lastTick = performance.now(), lastMinute = ctx.minute, saveCount = 0;
   setInterval(() => {
     const t = performance.now(), dt = t - lastTick; lastTick = t;
-    if (S.started && !S.done && !sending && !document.hidden && S.seenIntro) S.elapsed += Math.min(dt, 2000);
+    if (S.started && !S.done && !sending && !paused && !document.hidden && S.seenIntro) S.elapsed += Math.min(dt, 2000);
     $('#timer').textContent = '⏱ ' + fmt(S.done && S.final ? S.final.time : total());
     const c = context(now());
     const clk = $('#clock'); clk.textContent = c.clock;
@@ -345,6 +349,7 @@
     fr.innerHTML = `<span class="mini-av">${avatar('priya')}</span><p>Priya: “Approved. Enjoy Friday. 🎉<br>Also my inbox now has 4,812 emails, so… thanks.”</p><button class="btn btn-big" id="seeRes">See your result</button>`;
     fr.hidden = false;
     SFX.fanfare(); confetti();
+    if (GPX && gpxReady) GPX.happyMoment('email_sent');
     await new Promise(res => { $('#seeRes').addEventListener('click', res, { once: true }); });
     el.hidden = true;
   }
@@ -364,7 +369,7 @@
     const rows = []; for (let k = 0; k < f.squares.length; k += 8) rows.push(f.squares.slice(k, k + 8).join(''));
     let txt = `Can I Leave Early? #${f.day} ✉️\nApproved by ${N}/${N} 📎 in ${fmt(f.time)}\n💡 ${f.hints} hint${f.hints === 1 ? '' : 's'} · 💔 ${f.broken} broken rule${f.broken === 1 ? '' : 's'}\n${rows.join('\n')}`;
     // Always share the game's own page, even when played inside itch's frame.
-    if (/^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) txt += '\n' + SHARE_URL;
+    if (!GPX && /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) txt += '\n' + SHARE_URL;
     return txt;
   }
 
@@ -391,11 +396,13 @@
       const t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select();
       try { ok = document.execCommand('copy'); } catch (e2) {} t.remove();
     }
-    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text: txt }); return; } catch (e) {} }
+    if (!GPX && navigator.share && window.matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text: txt }); return; } catch (e) {} }
     $('#shareBtn').textContent = ok ? 'Copied! ✅' : 'Copy failed';
     setTimeout(() => { $('#shareBtn').textContent = 'Copy result 📋'; }, 1800);
   });
-  $('#againBtn').addEventListener('click', () => {
+  $('#againBtn').addEventListener('click', async e => {
+    // GamePix: an ad may show between rounds (never mid-puzzle).
+    if (GPX && gpxReady) { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; try { await GPX.ads.interstitial(); } catch (err) {} b.disabled = false; }
     const keepFinal = S.final;
     S = fresh(); S.seenIntro = true; S.practice = true; S.lastFinal = keepFinal;
     restartUI();
@@ -417,9 +424,12 @@
   muteBtn.textContent = SFX.muted ? '🔇' : '🔊';
   muteBtn.addEventListener('click', () => { muteBtn.textContent = SFX.toggle() ? '🔇' : '🔊'; });
   $('#helpBtn').addEventListener('click', () => { $('#introModal').hidden = false; $('#startBtn').textContent = 'Back to it ✏️'; });
+  let restartArmed = -Infinity;
   $('#restartBtn').addEventListener('click', () => {
     if (S.done && !S.practice) { toast('Already sent today. Try <b>Practice again</b> from the results.', 'priya'); showWin(); return; }
-    if (!confirm('Start over? Your text and approvers reset. The timer keeps running.')) return;
+    // Tap twice instead of a browser confirm() popup (game portals forbid system popups).
+    if (performance.now() - restartArmed > 3000) { restartArmed = performance.now(); toast('Tap <b>↻</b> again to start over. Your text and approvers reset; the timer keeps running.', 'priya', 2800); return; }
+    restartArmed = -Infinity;
     const keep = { elapsed: S.elapsed, hints: S.hints, broken: S.broken, started: S.started, practice: S.practice };
     S = Object.assign(fresh(), keep, { seenIntro: true });
     restartUI();
@@ -427,6 +437,7 @@
   $('#startBtn').addEventListener('click', () => {
     SFX.unlock(); SFX.join();
     S.seenIntro = true; save();
+    gpxStart();
     $('#introModal').hidden = true;
     lastTick = performance.now();
     if (!S.done && window.matchMedia('(pointer: fine)').matches) ta.focus();
@@ -439,6 +450,12 @@
   renderCC();
   evaluate(false);
   if (!S.seenIntro) $('#introModal').hidden = false;
+  if (GPX) {
+    GPX.events.on('pause', () => { paused = true; SFX.hold(true); });
+    GPX.events.on('resume', () => { paused = false; lastTick = performance.now(); SFX.hold(false); });
+    GPX.lifecycle.loading(100);
+    Promise.resolve(GPX.lifecycle.loaded()).then(() => { gpxReady = true; if (S.seenIntro) gpxStart(); }).catch(() => {});
+  }
 
   // test hook
   window.RA = { get state() { return S; }, ctx: () => context(now()), rules: RULES, evaluate, reveal,

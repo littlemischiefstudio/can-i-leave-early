@@ -1,5 +1,6 @@
-// Renders share.png (1200x630 link preview) and apple-touch-icon.png (180x180) into the game folder,
+// Renders share.png (1200x630 link preview) and apple-touch-icon.png (180x180) into site/,
 // using the game's own CSS and avatars in headless Chrome. Run: node tools/art.mjs
+// With --gamepix it also writes dist/gamepix/{cover-1280x720,cover-600x800,icon-512}.png
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
 const ROOT = path.join(path.dirname(path.dirname(new URL(import.meta.url).pathname)), 'site');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -14,7 +15,10 @@ const send = (method, params = {}) => new Promise(r => { const i = ++id; wait[i]
 const sleep = t => new Promise(r => setTimeout(r, t));
 const ev = async s => { const r = await send('Runtime.evaluate', { expression: s, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
 const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
-const png = async f => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(ROOT, f), Buffer.from(r.data, 'base64')); console.log('wrote', f); };
+const GPX = process.argv.includes('--gamepix');
+const GPX_DIR = path.join(ROOT, '..', 'dist', 'gamepix'); if (GPX) fs.mkdirSync(GPX_DIR, { recursive: true });
+const png = async (f, dir = ROOT) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(dir, f), Buffer.from(r.data, 'base64')); console.log('wrote', path.relative(path.join(ROOT, '..'), path.join(dir, f))); };
+const ENVELOPE = (px, fill) => '<svg viewBox="0 0 64 64" style="width:' + px + 'px;height:' + px + 'px;transform:rotate(-8deg);filter:drop-shadow(' + Math.max(4, Math.round(px / 45)) + 'px ' + Math.max(4, Math.round(px / 45)) + 'px 0 #1c1640)"><rect x="5" y="13" width="54" height="38" rx="8" fill="' + fill + '" stroke="#1c1640" stroke-width="5"/><path d="M8 17 L32 36 L56 17" fill="none" stroke="#1c1640" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 
 await send('Page.enable'); await send('Runtime.enable');
 await size(1200, 630);
@@ -45,6 +49,37 @@ await ev(`(() => {
     '</div></div>';
 })()`);
 await sleep(500); await png('share.png');
+
+if (GPX) {
+  // landscape cover: same artwork, a little more room
+  await size(1280, 720);
+  await ev(`(() => { const a = document.getElementById('art'); a.style.width = '1280px'; a.style.height = '720px'; a.style.padding = '0 70px 0 84px'; })()`);
+  await sleep(300); await png('cover-1280x720.png', GPX_DIR);
+  // portrait cover
+  await size(600, 800);
+  await ev(`(() => {
+    const A = k => RA_AV.avatar(k);
+    const card = (k, name, role, text, ok, rot) => '<div class="rule ' + (ok ? 'pass' : 'fail') + '" style="width:500px;transform:rotate(' + rot + 'deg);grid-template-columns:54px 1fr 42px;margin:0 auto;text-align:left">' +
+      '<div class="av" style="width:54px;height:54px">' + A(k) + '</div><div class="body"><div class="who"><span class="name" style="font-size:17px">' + name + '</span><span class="role" style="font-size:14px">' + role + '</span></div>' +
+      '<div class="text" style="font-size:18px">' + text + '</div></div><div class="status">' + (ok ? '✓' : '✗') + '</div></div>';
+    document.body.innerHTML = '<div style="width:600px;height:800px;overflow:hidden;box-sizing:border-box;padding:44px 40px 0;text-align:center">' +
+      '<div style="display:flex;align-items:center;justify-content:center;gap:16px">${ENVELOPE(96, '#fff')}' +
+      '<h1 class="title" style="font-size:72px;line-height:.92;text-align:left;margin:0">Can I Leave<br><b>Early?</b></h1></div>' +
+      '<div class="quote" style="font-size:30px;margin:28px auto 0;display:inline-block;padding:2px 16px">“Can I leave early on Friday?”</div>' +
+      '<p style="font-family:var(--display);font-weight:800;font-size:30px;line-height:1.15;margin:24px 0 26px">24 approvers. One email.<br><span style="color:#ff4f9a;text-shadow:2px 2px 0 #1c1640">New rules every day.</span></p>' +
+      '<div style="display:flex;flex-direction:column;gap:18px">' +
+        card('biscuit', 'Biscuit', 'The CEO\\'s dog', 'Email must contain <b>🐶</b>.', true, -1.5) +
+        card('tick', 'Tick', 'The wall clock', 'Include the <b>current minute</b>. It changes. So must you.', false, 1.5) +
+      '</div>' +
+      '<div style="display:flex;justify-content:center;margin:30px 0 0">' + ['priya','tomasz','mei','noor','felix','yuki','dee','printer','margot'].map(k => '<span class="mini-av" style="width:52px;height:52px;margin-right:-8px">' + A(k) + '</span>').join('') + '</div>' +
+    '</div>';
+  })()`);
+  await sleep(400); await png('cover-600x800.png', GPX_DIR);
+  // square icon
+  await size(512, 512);
+  await ev(`document.body.style.background='#3d5afe';document.body.style.backgroundImage='none';document.body.innerHTML='<div style="width:512px;height:512px;display:grid;place-items:center">${ENVELOPE(390, '#ffe45c')}</div>'`);
+  await sleep(300); await png('icon-512.png', GPX_DIR);
+}
 
 // ---- home-screen icon ----
 await size(180, 180);

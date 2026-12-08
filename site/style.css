@@ -356,6 +356,17 @@ body.quake #app { animation: quake .12s infinite; }
   .brand-name { font-size: 13px; letter-spacing: -.4px; }
   .brand .logo { display: none; }
 }
+/* Short, wide screens (landscape phones, 640x480 game-portal frames): fit the intro without scrolling. */
+@media (max-height: 560px) and (min-width: 560px) {
+  .modal-bg { padding: 8px; }
+  .modal { width: min(100%, 620px); padding: 10px 18px 12px; }
+  .intro-cast .mini-av { width: 32px; height: 32px; }
+  .modal .title { font-size: 32px; }
+  .modal .lead { font-size: 15px; margin: 4px 0 6px; }
+  .modal .quote { font-size: 18px; }
+  .how { grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 0 10px; }
+  .how li { font-size: 13px; padding: 5px 8px; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   body.quake #app { animation: none; }

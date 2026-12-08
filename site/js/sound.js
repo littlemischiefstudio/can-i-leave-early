@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   let ac = null, master = null;
-  let muted = false;
+  let muted = false, held = false;   // held = paused by the host page (e.g. GamePix)
   try { muted = localStorage.getItem('replyall:muted') === '1'; } catch (e) {}
 
   function ctx() {
@@ -11,11 +11,11 @@
       if (!C) return null;
       ac = new C(); master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
     }
-    if (ac.state === 'suspended') ac.resume();
+    if (ac.state === 'suspended' && !held) ac.resume();
     return ac;
   }
   function tone(f, d, type, v, when, f2) {
-    if (muted) return; const c = ctx(); if (!c) return;
+    if (muted || held) return; const c = ctx(); if (!c) return;
     const t = c.currentTime + (when || 0);
     const o = c.createOscillator(), g = c.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
@@ -25,7 +25,7 @@
     o.connect(g).connect(master); o.start(t); o.stop(t + d + 0.03);
   }
   function noise(d, v, when, from, to, q) {
-    if (muted) return; const c = ctx(); if (!c) return;
+    if (muted || held) return; const c = ctx(); if (!c) return;
     const t = c.currentTime + (when || 0);
     const len = Math.max(1, Math.floor(c.sampleRate * d));
     const buf = c.createBuffer(1, len, c.sampleRate), data = buf.getChannelData(0);
@@ -57,6 +57,7 @@
       tone(1319, 0.5, 'triangle', 0.12, 0.46); tone(1047, 0.5, 'sine', 0.08, 0.46);
     },
     get muted() { return muted; },
+    hold(on) { held = !!on; if (ac) { if (held) ac.suspend(); else ac.resume(); } },
     toggle() { muted = !muted; try { localStorage.setItem('replyall:muted', muted ? '1' : '0'); } catch (e) {} if (!muted) SFX.ding(0); return muted; }
   };
   window.SFX = SFX;
