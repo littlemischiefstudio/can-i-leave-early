@@ -19,7 +19,7 @@ Plain HTML, CSS and JS. There is no build step.
    This updates the share link, preview tags, sitemap and robots.txt.
 
 ## GamePix version
-    node tools/art.mjs --gamepix      # covers + icon -> dist/gamepix/
+    node tools/art.mjs --gamepix      # 1360x850 cover + 256 icon -> dist/gamepix/
     python3 tools/build.py --gamepix  # zip -> dist/gamepix/can-i-leave-early-gamepix.zip
 
 The build takes the site's game files, then:

@@ -19,6 +19,8 @@ def gamepix_index():
     s = re.sub(r'\n<meta (property="og:|name="twitter:)[^>]*>', '', s)
     s, n = re.subn(r'\s*<section class="site-foot".*?</section>', '', s, flags=re.S)
     assert n == 1, 'build: site-foot section not found'
+    # Fill the frame exactly; panels scroll inside (see "fit mode" in style.css).
+    s = must(s, '<html lang="en">', '<html lang="en" class="fit">')
     s = must(s, 'initial-scale=1, viewport-fit=cover', 'initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')
     # GamePix SDK must load before any script that touches localStorage.
     s = must(s, '<script src="js/rules.js"></script>',

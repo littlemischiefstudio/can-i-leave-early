@@ -1,6 +1,6 @@
 // Renders share.png (1200x630 link preview) and apple-touch-icon.png (180x180) into site/,
 // using the game's own CSS and avatars in headless Chrome. Run: node tools/art.mjs
-// With --gamepix it also writes dist/gamepix/{cover-1280x720,cover-600x800,icon-512}.png
+// With --gamepix it also writes dist/gamepix/{cover-1360x850,cover-600x800,icon-256}.png (GamePix asks for 1360x850 + 256x256)
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
 const ROOT = path.join(path.dirname(path.dirname(new URL(import.meta.url).pathname)), 'site');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -14,7 +14,7 @@ let id = 0; const wait = {}; ws.onmessage = e => { const m = JSON.parse(e.data);
 const send = (method, params = {}) => new Promise(r => { const i = ++id; wait[i] = m => r(m.result || m); ws.send(JSON.stringify({ id: i, method, params })); });
 const sleep = t => new Promise(r => setTimeout(r, t));
 const ev = async s => { const r = await send('Runtime.evaluate', { expression: s, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-const size = (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+const size = (w, h, dpr = 1) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: false });
 const GPX = process.argv.includes('--gamepix');
 const GPX_DIR = path.join(ROOT, '..', 'dist', 'gamepix'); if (GPX) fs.mkdirSync(GPX_DIR, { recursive: true });
 const png = async (f, dir = ROOT) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(dir, f), Buffer.from(r.data, 'base64')); console.log('wrote', path.relative(path.join(ROOT, '..'), path.join(dir, f))); };
@@ -51,12 +51,12 @@ await ev(`(() => {
 await sleep(500); await png('share.png');
 
 if (GPX) {
-  // landscape cover: same artwork, a little more room
-  await size(1280, 720);
-  await ev(`(() => { const a = document.getElementById('art'); a.style.width = '1280px'; a.style.height = '720px'; a.style.padding = '0 70px 0 84px'; })()`);
-  await sleep(300); await png('cover-1280x720.png', GPX_DIR);
-  // portrait cover
+  // landscape cover 1360x850: same artwork laid out at 1200x750, rendered at 1.1333x
+  await size(1200, 750, 1360 / 1200);
+  await ev(`(() => { const a = document.getElementById('art'); a.style.width = '1200px'; a.style.height = '750px'; a.style.padding = '0 52px 0 64px'; })()`);
+  await sleep(300); await png('cover-1360x850.png', GPX_DIR);
   await size(600, 800);
+  // portrait cover
   await ev(`(() => {
     const A = k => RA_AV.avatar(k);
     const card = (k, name, role, text, ok, rot) => '<div class="rule ' + (ok ? 'pass' : 'fail') + '" style="width:500px;transform:rotate(' + rot + 'deg);grid-template-columns:54px 1fr 42px;margin:0 auto;text-align:left">' +
@@ -76,9 +76,9 @@ if (GPX) {
   })()`);
   await sleep(400); await png('cover-600x800.png', GPX_DIR);
   // square icon
-  await size(512, 512);
-  await ev(`document.body.style.background='#3d5afe';document.body.style.backgroundImage='none';document.body.innerHTML='<div style="width:512px;height:512px;display:grid;place-items:center">${ENVELOPE(390, '#ffe45c')}</div>'`);
-  await sleep(300); await png('icon-512.png', GPX_DIR);
+  await size(256, 256);
+  await ev(`document.body.style.background='#3d5afe';document.body.style.backgroundImage='none';document.body.innerHTML='<div style="width:256px;height:256px;display:grid;place-items:center">${ENVELOPE(196, '#ffe45c')}</div>'`);
+  await sleep(300); await png('icon-256.png', GPX_DIR);
 }
 
 // ---- home-screen icon ----

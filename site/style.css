@@ -382,3 +382,117 @@ body.quake #app { animation: quake .12s infinite; }
 .foot-about p { opacity: .85; }
 .foot-small { font-size: 13px !important; color: var(--muted); }
 @media (min-width: 900px) { .site-foot { grid-template-columns: 1fr 1fr; align-items: start; } }
+
+/* ---------- fit mode: game-portal builds add class="fit" to <html> ----------
+   The game fills its frame exactly; the page never scrolls. The email and the thread
+   scroll inside themselves, with touch scrolling re-enabled (portal SDKs set
+   touch-action: none on html/body). */
+html.fit, html.fit body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.fit body { min-height: 0; }
+html.fit #app { height: 100%; display: flex; flex-direction: column; }
+html.fit .topbar { position: relative; flex: none; padding-top: 6px; padding-bottom: 6px; }
+html.fit .logo svg { width: 30px; height: 30px; }
+html.fit .icon-btn { width: 34px; height: 34px; font-size: 15px; }
+html.fit .layout {
+  flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 10px 10px 12px; gap: 12px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch;
+}
+html.fit .compose {
+  position: static; display: flex; flex-direction: column; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+}
+html.fit .compose > * { flex: none; }
+html.fit .compose > .editor-wrap { flex: 1 0 0; display: flex; min-height: 64px; }
+html.fit #mail { flex: 1; height: auto; min-height: 64px; resize: none; touch-action: pan-y; }
+html.fit .toolbar { touch-action: pan-x; }
+html.fit .thread { display: flex; flex-direction: column; min-height: 0; }
+html.fit .thread-head { flex: none; padding-bottom: 6px; }
+html.fit .thread-head h2 { font-size: 21px; }
+html.fit .rules {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  padding: 2px 8px 10px 2px; gap: 10px;
+}
+html.fit .waiting { flex: none; margin-top: 6px; }
+html.fit .modal-bg { touch-action: pan-y; overscroll-behavior: contain; }
+/* short frames (e.g. 800x450): tighter email header rows */
+@media (max-height: 560px) {
+  html.fit .field { min-height: 30px; padding-top: 2px; padding-bottom: 2px; font-size: 14px; }
+  html.fit .compose-title { padding-top: 5px; padding-bottom: 5px; }
+  html.fit .meta-row { padding-top: 2px; padding-bottom: 2px; }
+  html.fit .send-row { padding: 8px 12px; }
+  html.fit .tb { height: 34px; min-width: 34px; font-size: 17px; }
+  html.fit .toolbar { padding: 6px 10px; }
+  html.fit .status-strip { padding: 6px 10px; font-size: 13px; }
+  html.fit .rule .quip { display: none; }
+}
+/* narrow frames (phones, portrait): email on top, the thread fills the rest */
+@media (max-width: 599px) {
+  html.fit .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: fit-content(62%) minmax(0, 1fr); padding: 8px 8px 10px; gap: 10px; }
+  html.fit .compose > .editor-wrap { min-height: 56px; }
+  html.fit #mail { min-height: 56px; }
+  html.fit .field { min-height: 30px; padding-top: 2px; padding-bottom: 2px; }
+  html.fit .date { width: auto; margin: 0 0 0 auto; }
+}
+/* fit mode, small frames: keep Send in view, shrink chrome */
+html.fit .send-row { position: sticky; bottom: 0; z-index: 3; background: var(--paper); }
+html.fit .toasts { top: 52px; }
+@media (max-height: 700px), (max-width: 599px) {
+  html.fit .to-field, html.fit .cc-field { display: none; }
+  html.fit .toast { font-size: 13px; padding: 5px 10px; gap: 8px; box-shadow: 3px 3px 0 var(--ink); }
+  html.fit .toast .mini-av { width: 26px; height: 26px; }
+  html.fit .toasts .toast:not(:last-child) { display: none; }
+}
+@media (max-height: 560px), (max-width: 699px) {
+  html.fit .rule { grid-template-columns: 40px 1fr 32px; gap: 8px; padding: 8px 9px; box-shadow: 3px 3px 0 var(--ink); }
+  html.fit .av { width: 40px; height: 40px; }
+  html.fit .status { width: 32px; height: 32px; font-size: 17px; }
+  html.fit .rule .text { font-size: 14px; line-height: 1.35; }
+  html.fit .rule .name { font-size: 14px; }
+  html.fit .rule .role { font-size: 12px; }
+  html.fit .rule .stamp { display: none; }
+}
+@media (max-height: 420px) {
+  html.fit .compose-title .dot { display: none; }
+  html.fit .meta-row { font-size: 12px; }
+  html.fit .status-strip { margin-top: 0; padding: 4px 8px; font-size: 12.5px; }
+  html.fit .send-row { padding: 6px 10px; }
+  html.fit .btn-send { padding: 4px 12px; font-size: 17px; }
+  html.fit .compose > .editor-wrap, html.fit #mail { min-height: 44px; }
+  html.fit #mail { padding: 8px 12px; font-size: 16px; }
+}
+/* fit mode: welcome box fits small frames */
+@media (max-height: 700px) and (max-width: 599px) {
+  html.fit .modal { padding: 12px 12px 10px; }
+  html.fit .intro-cast .mini-av { width: 34px; height: 34px; }
+  html.fit .modal .title { font-size: 30px; }
+  html.fit .modal .lead { font-size: 15px; margin: 6px 0 8px; }
+  html.fit .modal .quote { font-size: 18px; }
+  html.fit .how { gap: 6px; margin: 4px 0 10px; }
+  html.fit .how li { font-size: 13px; padding: 5px 8px; }
+  html.fit .modal .btn-big { font-size: 20px; padding: 8px 22px; }
+}
+@media (max-height: 420px) and (min-width: 560px) {
+  html.fit .intro-cast { display: none; }
+  html.fit .modal .fine { display: none; }
+  html.fit .modal .title { font-size: 28px; }
+  html.fit .modal .lead { margin: 2px 0 4px; }
+  html.fit .how li { font-size: 12.5px; padding: 4px 8px; }
+  html.fit .modal .btn-big { font-size: 19px; padding: 6px 20px; }
+}
+/* fit mode: pop-up messages sit over the thread, never over the email or its clock */
+@media (min-width: 600px) { html.fit .toasts { left: auto; right: 14px; transform: none; width: min(44vw, 380px); } }
+@media (max-width: 599px) { html.fit .toasts { top: auto; bottom: 10px; } }
+/* fit mode: results box fits small frames (the sent email is shown in the compose panel behind it anyway) */
+@media (max-height: 700px) {
+  html.fit .win { padding: 12px 14px 10px; }
+  html.fit .win-stamp { font-size: 30px; padding: 0 12px; border-width: 4px; }
+  html.fit .win-title { font-size: 22px; }
+  html.fit .win-fine { margin-bottom: 8px; }
+  html.fit .win .final-mail { display: none; }
+  html.fit .stats { gap: 6px; margin-bottom: 8px; }
+  html.fit .stat { padding: 3px 4px; }
+  html.fit .stat b { font-size: 18px; }
+  html.fit .squares { font-size: 15px; margin-bottom: 8px; }
+  html.fit .win-btns .btn-big { font-size: 19px; padding: 7px 18px; }
+  html.fit .win .fine { margin-top: 8px; }
+}
