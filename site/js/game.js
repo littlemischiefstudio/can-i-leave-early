@@ -198,6 +198,7 @@
     const i = S.revealed;
     S.revealed++;
     makeCard(i, true);
+    showNewest();
     const r = RULES[i], c = CAST[r.who];
     const again = RULES.slice(0, i).some(x => x.who === r.who);
     SFX.join();
@@ -442,6 +443,24 @@
     lastTick = performance.now();
     if (!S.done && window.matchMedia('(pointer: fine)').matches) ta.focus();
   });
+
+  // ---------- phone chat layout ----------
+  // Under 600px wide (class "chat", set in index.html) the rule list is drawn bottom-up, so the newest
+  // and failing rules sit right above the docked email. Scroll offset 0 is the bottom of that list.
+  const html = document.documentElement;
+  function showNewest() { if (html.classList.contains('chat')) rulesEl.scrollTop = 0; }
+  // Keyboard: phones shrink only the visible part of the page, so size the app to it and
+  // fold the Cc/Subject rows away when little height is left.
+  const vv = window.visualViewport;
+  function fitViewport() {
+    const h = vv ? vv.height : window.innerHeight;
+    html.style.setProperty('--vvh', h + 'px');
+    html.classList.toggle('short', h < 600);
+    if (vv && html.classList.contains('chat') && (window.scrollY || vv.offsetTop)) window.scrollTo(0, 0);
+  }
+  if (vv) { vv.addEventListener('resize', fitViewport); vv.addEventListener('scroll', fitViewport); }
+  window.addEventListener('resize', fitViewport);
+  fitViewport();
 
   // ---------- boot ----------
   ta.value = S.done && S.final ? S.final.text : S.text;

@@ -496,3 +496,41 @@ html.fit .toasts { top: 52px; }
   html.fit .win-btns .btn-big { font-size: 19px; padding: 7px 18px; }
   html.fit .win .fine { margin-top: 8px; }
 }
+
+/* ---------- phone chat layout ----------
+   html.chat is set under 600px wide (see the script in index.html); it always comes with html.fit.
+   The approval thread scrolls on top like a chat, newest and failing rules at the bottom;
+   the email window is docked underneath. html.short = little height left (keyboard open). */
+html.chat #app { height: var(--vvh, 100%); }
+html.chat .site-foot { display: none; }
+html.chat .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding: 6px; gap: 6px; }
+html.chat .thread { order: 1; min-height: 0; }
+html.chat .thread-head { padding: 0 4px 4px; }
+html.chat .thread-head h2 { font-size: 17px; }
+html.chat .thread-sub { font-size: 12px; }
+html.chat .rules { flex-direction: column-reverse; }
+html.chat .waiting { margin-top: 4px; font-size: 13px; }
+html.chat .compose { order: 2; overflow: visible; }
+html.chat .compose-title { padding: 4px 12px; font-size: 14px; }
+html.chat .compose-title .dot { display: block; width: 10px; height: 10px; }
+html.chat .compose .field { display: flex; min-height: 0; padding: 3px 12px; font-size: 13.5px; gap: 6px; flex-wrap: nowrap; }
+html.chat .compose .lbl { width: 54px; }
+html.chat .compose .field b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.chat .chip { font-size: 13px; padding: 1px 8px 1px 2px; }
+html.chat .chip .mini-av, html.chat .cc .mini-av { width: 22px; height: 22px; }
+html.chat .cc { min-height: 22px; flex-wrap: nowrap; overflow: hidden; }
+html.chat .date, html.chat .meta-row, html.chat .status-strip { display: none; }
+html.chat .compose > .editor-wrap { flex: none; min-height: 0; }
+html.chat #mail { flex: 1; height: 72px; min-height: 72px; max-height: 120px; padding: 8px 12px; font-size: 16px; }
+html.chat .toolbar { padding: 5px 8px; flex-wrap: nowrap; overflow-x: auto; }
+html.chat .send-row { position: static; padding: 6px 8px; }
+html.chat .btn-send { padding: 4px 14px; }
+html.chat .toasts { top: 56px; bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: calc(100% - 20px); }
+html.chat .toasts .toast:not(:last-child) { display: none; }
+html.chat.short .compose .cc-field, html.chat.short .compose .field:not(.to-field):not(.cc-field) { display: none; }
+html.chat.short .thread-head { display: none; }
+html.chat.short #mail { height: 60px; min-height: 60px; }
+/* templates link in the help box: phones only on the website (the footer has no room there); removed in the GamePix build */
+.tpl-link { display: none; }
+html.chat .tpl-link { display: block; margin: 8px 0 0; }
+.tpl-link a { color: var(--ink); font-weight: 900; }

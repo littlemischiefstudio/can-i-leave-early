@@ -23,6 +23,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>
+// Phones (under 600px wide) get the chat layout: rules scroll on top, the email is docked at the bottom.
+// Checked live, so rotating a phone or resizing a frame switches layouts. The GamePix build ships class="fit" always.
+(function () {
+  var h = document.documentElement, base = h.classList.contains('fit'), m = matchMedia('(max-width: 599px)');
+  function set() { h.classList.toggle('chat', m.matches); h.classList.toggle('fit', base || m.matches); }
+  set(); m.addEventListener ? m.addEventListener('change', set) : m.addListener(set);
+})();
+</script>
 </head>
 <body>
 <div id="app">
@@ -107,6 +116,7 @@
       <li><span>📅</span><p><b>New rules every day</b>: a different buzzword, banned letter, rhyme, limits and order. Everyone gets the same puzzle.</p></li>
     </ul>
     <button class="btn btn-big" id="startBtn">Start writing ✏️</button>
+    <p class="fine tpl-link"><a href="email-to-leave-early/">Need a real email to leave early? Templates ✉️</a></p>
     <p class="fine">Little Mischief Studio · progress saves on this device</p>
   </div>
 </div>
