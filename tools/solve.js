@@ -1,4 +1,5 @@
 // Proves every day's rule set can be beaten: node tools/solve.js [days]
+// Run part of the range with FROM=n, e.g. FROM=366 node tools/solve.js 730.
 // For each day and a spread of clock minutes it searches for one email that passes all 24 rules.
 global.window = {};
 require(require('path').join(__dirname, '../site/js/rules.js'));
@@ -8,18 +9,14 @@ const DAYS = +process.argv[2] || 730;
 const MINUTES = [0, 7, 19, 29, 38, 49, 59];
 const RHYME_WORDS = { friday: ['myday', 'pieday', 'highday', 'holiday'], early: ['curly', 'twirly', 'pearly'], approve: ['move', 'prove', 'groove'] };
 const LANG = { please: ['bitte', 'molim', 'por favor', 'kripya'], thanks: ['tack', 'kiitos', 'merci', 'danke', 'asante'] };
+const STARS = { s: ['sum', 'six', 'spoof', 'shh'], p: ['pun', 'pub', 'plum', 'pg'], b: ['bug', 'buzz', 'bff', 'big'], h: ['hush', 'huff', 'hmm', 'hug'], a: ['a', 'ax', 'aw', 'as'] };
 const NAMES = ['bo', 'olu', 'yuki', 'ana', 'noor', 'mei', 'dev', 'dee', 'ade', 'theo'];
 
 function solve(c, rules) {
-  const v = c.v, ban = v.ban, okw = w => w[0] !== ban;
-  const greets = ['Yo', 'Hey', 'Hi', 'Dear'].filter(w => okw(w.toLowerCase()));
-  const buzzes = ['co', 're', 'x', 'o', 'mega'].map(p => p + v.buzz + '™')
-    .filter(w => okw(w) && (v.dee !== 'long' || w.length - 1 <= 10));
-  const rhymes = RHYME_WORDS[v.rhyme].filter(okw);
-  const langs = LANG[v.lang].filter(okw);
-  const brands = ban === 'b' ? ['xBLOOP'] : ['BLOOP'];
-  const names = NAMES.filter(okw);
-  const ask = v.banWord === 'can' ? 'Friday early?' : 'Friday early?';
+  const v = c.v;
+  const greets = ['yo', 'hey', 'hi', 'dear'];
+  const buzzes = [v.buzz + '™'], rhymes = RHYME_WORDS[v.rhyme], langs = LANG[v.lang], brands = ['BLOOP'], names = NAMES;
+  const ask = 'friday early?';
   const mentionSets = [];
   (function combo(start, acc) {
     if (acc.length === v.mentions) { mentionSets.push(acc.map(n => '@' + n).join(' ')); return; }
@@ -30,7 +27,9 @@ function solve(c, rules) {
   let fill = ''; while (need > 0) { const d = Math.min(9, need); fill += d; need -= d; }
   for (const g of greets) for (const b of buzzes) for (const r of rhymes) for (const l of langs) for (const br of brands) for (const m of mentionSets) {
     const bangs = '!'.repeat(v.bangs - 1);
-    const core = `${g}! ${b} ${r} ${ask} ${c.back} ${c.minute}${fill} 🐶${v.pet[0]} ${br} ${l} ${c.word.toLowerCase()} ${c.roman} ${m} ${c.oracle.emoji}`;
+    const have = new Set(H.words([g, b, r, l, br, c.word, m, 'friday early'].join(' ')).map(H.fold).filter(w => w[0] === v.star));
+    const stars = STARS[v.star].filter(w => !have.has(w)).slice(0, Math.max(0, v.starN - have.size)).join(' ');
+    const core = `${g}! ${b} ${r} ${ask} ${c.back} ${c.minute}${fill} 🐶${v.pet[0]} ${br} ${l} ${c.word.toLowerCase()} ${c.roman} ${m} ${c.oracle.emoji}${stars && ' ' + stars}`;
     for (const tail of [bangs, ' ' + bangs]) for (const zeros of ['', ' 0', ' 0 0']) {
       const t = core + zeros + (tail.trim() ? tail : '');
       const bad = rules.filter(rule => !rule.check(t, c));
@@ -43,7 +42,7 @@ function solve(c, rules) {
 
 let fails = 0, maxLen = 0, n = 0;
 const failDays = new Set();
-for (let d = 1; d <= DAYS; d++) {
+for (let d = +process.env.FROM || 1; d <= DAYS; d++) {
   if (process.env.BUZZ && window.RA_RULES.picks(d).buzz !== process.env.BUZZ) continue;
   const rules = listFor(d);
   for (const mm of MINUTES) {

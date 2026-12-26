@@ -85,6 +85,12 @@
     return `<path d="M27 35.5 Q32 40.5 37 35.5" fill="none" ${S}/>`;
   }
 
+  // Christmas look only. Not everyone at BLOOP dresses up.
+  const HATS = ['priya', 'tomasz', 'theo', 'jordan', 'ana', 'dev', 'bo'];
+  const santa = `<path d="M17 21 Q20 5 36 4.5 Q49 5 53 21 Q55 25 52 27 Q46 15 42 14 L45.5 21 Z" fill="#e5383b" ${S}/><circle cx="52" cy="27" r="4" fill="#fff" ${S}/><rect x="14" y="17.5" width="35" height="7" rx="3.5" fill="#fff" ${S}/>`;
+  const antlers = `<path d="M23 17 L18 4 M20 10 L13 8 M41 17 L46 4 M44 10 L51 8" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M23 17 L18 4 M20 10 L13 8 M41 17 L46 4 M44 10 L51 8" fill="none" stroke="#b5763a" stroke-width="2.6" stroke-linecap="round"/><circle cx="32" cy="34.5" r="4" fill="#e5383b" ${S}/>`;
+  const xmas = () => document.documentElement.classList.contains('xmas');
+
   function wrap(inner, bg) {
     const id = 'avc' + (uid++);
     return `<svg viewBox="0 0 64 64" class="av-svg" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="32" cy="32" r="30"/></clipPath></defs>` +
@@ -110,10 +116,11 @@
     s += mouth(o.mouth);
     s += front;
     s += accessories(acc.filter(a => a !== 'beard'), o);
+    if (o.hat) s += santa;
     return wrap(s, o.bg || '#ffe45c');
   }
 
-  function dog() {
+  function dog(extra) {
     const s = `<path d="M7 68 Q7 48 32 48 Q57 48 57 68 Z" fill="#e09a52" ${S}/>` +
       `<path d="M13 18 Q6 32 13 42 Q19 40 20 28 Z" fill="#8a5a2b" ${S}/><path d="M51 18 Q58 32 51 42 Q45 40 44 28 Z" fill="#8a5a2b" ${S}/>` +
       `<ellipse cx="32" cy="31" rx="15" ry="15.5" fill="#e9b072" ${S}/>` +
@@ -122,7 +129,7 @@
       `<circle cx="25.5" cy="27.5" r="2.1" fill="${INK}"/><circle cx="38.5" cy="27.5" r="2.1" fill="${INK}"/>` +
       `<circle cx="26.1" cy="26.8" r=".7" fill="#fff"/><circle cx="39.1" cy="26.8" r=".7" fill="#fff"/>` +
       `<path d="M29.5 41 Q32 47.5 34.5 41 Z" fill="#ff6f8f" ${S}/>` +
-      `<path d="M22 52 L42 52" stroke="#ff5b4a" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="56" r="2.8" fill="#ffc93c" ${S}/>`;
+      `<path d="M22 52 L42 52" stroke="#ff5b4a" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="56" r="2.8" fill="#ffc93c" ${S}/>` + extra;
     return wrap(s, '#d9fff0');
   }
 
@@ -154,10 +161,10 @@
     if (cache[key]) return cache[key];
     const c = window.RA_RULES.CAST[key];
     let svg;
-    if (c.special === 'dog') svg = dog();
+    if (c.special === 'dog') svg = dog(xmas() ? antlers : '');
     else if (c.special === 'clock') svg = clock();
     else if (c.special === 'printer') svg = printer();
-    else svg = person(Object.assign({}, c.av, { hair: c.av.hair || '#2b1d16' }));
+    else svg = person(Object.assign({}, c.av, { hair: c.av.hair || '#2b1d16', hat: xmas() && HATS.includes(key) }));
     return (cache[key] = svg);
   }
 

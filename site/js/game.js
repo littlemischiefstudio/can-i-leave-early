@@ -56,6 +56,11 @@
   const hintCount = () => Object.keys(S.hints).length;
   const total = () => S.elapsed + hintCount() * PENALTY;
   function save() { store(KEY, S); }
+  // Every approver you get past lets you out a little earlier: 0 = 6:00 PM, 6 = 5:45, 18 = 3:30, all 24 = 2:30.
+  function leaveTime(got) {
+    const m = Math.round(got <= 6 ? 1080 - got * 2.5 : got <= 18 ? 1065 - (got - 6) * 11.25 : 930 - (got - 18) * 10);
+    return (Math.floor(m / 60) - 12) + ':' + String(m % 60).padStart(2, '0') + ' PM';
+  }
 
   function toast(html, avKey, ms) {
     const t = document.createElement('div');
@@ -150,7 +155,7 @@
     // status strip
     order.sort((a, b) => b - a);
     if (S.done) {
-      strip.className = 'status-strip good'; strip.innerHTML = '<span class="ico">✅</span><span>Sent. To everyone. Sorry.</span>';
+      strip.className = 'status-strip good'; strip.innerHTML = S.home ? `<span class="ico">🏃</span><span>You went home at ${leaveTime(S.final.got)}.</span>` : '<span class="ico">✅</span><span>Sent. To everyone. Sorry.</span>';
     } else if (order.length) {
       const i = order[0], c = CAST[RULES[i].who];
       strip.className = 'status-strip bad';
@@ -164,7 +169,7 @@
 
     // progress
     const full = S.done ? N : (S.revealed === N && allPass ? N : Math.max(0, S.revealed - 1 + (allPass ? 1 : 0)));
-    const shown = S.done ? N : passed;
+    const shown = S.home ? S.final.got : S.done ? N : passed;
     $('#bar').style.width = (shown / N * 100) + '%';
     $('#ptext').textContent = `${shown} / ${N} approved`;
     void full;
@@ -174,7 +179,8 @@
     sendBtn.classList.toggle('ready', ready);
     sendBtn.classList.toggle('locked', !ready && !S.done);
     sendBtn.querySelector('span').textContent = S.done ? 'Results' : 'Send';
-    $('#bigStamp').classList.toggle('on', S.done);
+    $('#bigStamp').classList.toggle('on', S.done && !S.home);
+    $('#homeBtn').hidden = S.done;
     $('#waiting').classList.toggle('on', allPass && S.revealed < N && !S.done);
 
     // chain
@@ -239,9 +245,9 @@
     if (c.minute !== lastMinute) {
       lastMinute = c.minute;
       clk.classList.remove('flip'); void clk.offsetWidth; clk.classList.add('flip');
-      if (S.revealed > 15 && !S.done) { toast('<b>TICK.</b> A new minute has begun.', 'tick', 1800); }
+      if (!S.done && RULES.slice(0, S.revealed).some(x => x.who === 'tick')) { toast('<b>TICK.</b> A new minute has begun.', 'tick', 1800); }
     }
-    if (!sending) evaluate(false);
+    if (!sending && !S.home) evaluate(false);
     if (++saveCount % 4 === 0) save();
   }, 500);
   document.addEventListener('visibilitychange', () => { lastTick = performance.now(); save(); });
@@ -276,6 +282,39 @@
     await sendSequence();
     await chaos();
     sending = false;
+    showWin();
+  });
+
+  // ---------- go home (give up, but still get a result) ----------
+  let stopper = 0;
+  function progress() {
+    const c = context(now()), bad = [];
+    for (let i = 0; i < S.revealed; i++) if (!RULES[i].check(S.text, c)) bad.push(i);
+    stopper = bad.length ? bad[bad.length - 1] : S.revealed - 1;
+    return S.revealed - (bad.length ? 1 : 0);
+  }
+  $('#homeBtn').addEventListener('click', () => {
+    if (S.done || sending) return;
+    SFX.unlock(); SFX.insert();
+    const got = progress();
+    $('#homeTitle').textContent = `Leave at ${leaveTime(got)}?`;
+    $('#homeText').innerHTML = got ? `You got past <b>${got} of ${N}</b> approvers. Each one gets you out a bit earlier.` : 'You haven\'t got past anyone yet. That\'s a full day, plus overtime.';
+    $('#homeModal').hidden = false;
+  });
+  $('#homeNo').addEventListener('click', () => { $('#homeModal').hidden = true; });
+  $('#homeModal').addEventListener('click', e => { if (e.target.id === 'homeModal') $('#homeModal').hidden = true; });
+  $('#homeYes').addEventListener('click', () => {
+    const got = progress();
+    $('#homeModal').hidden = true;
+    if (revealTimer) { clearTimeout(revealTimer); revealTimer = null; }
+    S.done = S.home = true;
+    S.final = { text: S.text, time: total(), hints: hintCount(), broken: S.broken, got, stop: CAST[RULES[stopper].who].role, day: DAY, practice: S.practice,
+      squares: RULES.map((x, i) => i >= got ? (i === got ? '🟥' : '⬜') : S.hints[i] ? '🟨' : '🟩') };
+    if (!S.practice) { stats.far = Math.max(stats.far || 0, got); store(SKEY, stats); }
+    save();
+    ta.readOnly = true; ta.blur();
+    evaluate(false);
+    SFX.whoosh();
     showWin();
   });
 
@@ -368,7 +407,8 @@
   function shareText() {
     const f = S.final;
     const rows = []; for (let k = 0; k < f.squares.length; k += 8) rows.push(f.squares.slice(k, k + 8).join(''));
-    let txt = `Can I Leave Early? #${f.day} ✉️\nApproved by ${N}/${N} 📎 in ${fmt(f.time)}\n💡 ${f.hints} hint${f.hints === 1 ? '' : 's'} · 💔 ${f.broken} broken rule${f.broken === 1 ? '' : 's'}\n${rows.join('\n')}`;
+    const top = f.got == null ? `🏃 Out at ${leaveTime(N)} · ${N}/${N} approved in ${fmt(f.time)}` : `🏃 Out at ${leaveTime(f.got)} · ${f.got}/${N} approved\n🛑 Stopped by: ${f.stop}`;
+    let txt = `Can I Leave Early? #${f.day} ✉️ ${ctx.v.label}\n${top}\n💡 ${f.hints} hint${f.hints === 1 ? '' : 's'} · 💔 ${f.broken} broken rule${f.broken === 1 ? '' : 's'}\n${rows.join('\n')}`;
     // Always share the game's own page, even when played inside itch's frame.
     if (!GPX && /^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\])/.test(location.hostname)) txt += '\n' + SHARE_URL;
     return txt;
@@ -376,6 +416,12 @@
 
   function showWin() {
     const f = S.final; if (!f) return;
+    const home = f.got != null;
+    $('#winModal').classList.toggle('home', home);
+    $('#winStamp').textContent = home ? 'WENT HOME' : 'APPROVED';
+    $('#winTitle').textContent = home ? `You left at ${leaveTime(f.got)}` : 'You may leave early on Friday*';
+    $('#winFine').textContent = home ? `${f.got} of ${N} approved. Stopped by: ${f.stop}.` : '*after you reply to 4,812 emails';
+    $('#againBtn').textContent = home ? 'Keep trying' : 'Practice again';
     $('#stats').innerHTML =
       `<div class="stat"><b>${fmt(f.time)}</b><span>time</span></div>` +
       `<div class="stat"><b>${f.hints}</b><span>hints</span></div>` +
@@ -386,7 +432,7 @@
     $('#finalMail').textContent = f.text;
     const nxt = new Date(); nxt.setHours(24, 0, 0, 0);
     const hrs = Math.max(0, Math.round((nxt - new Date()) / 3600000));
-    $('#nextPuzzle').textContent = `New approvers in about ${hrs} hour${hrs === 1 ? '' : 's'}` + (stats.best != null ? ` · Your best: ${fmt(stats.best)}` : '');
+    $('#nextPuzzle').textContent = `New approvers in about ${hrs} hour${hrs === 1 ? '' : 's'}` + (home ? (stats.wins ? '' : ` · Your earliest exit: ${leaveTime(Math.max(stats.far || 0, f.got))}`) : stats.best != null ? ` · Your best: ${fmt(stats.best)}` : '');
     $('#winModal').hidden = false;
   }
 
@@ -402,6 +448,13 @@
     setTimeout(() => { $('#shareBtn').textContent = 'Copy result 📋'; }, 1800);
   });
   $('#againBtn').addEventListener('click', async e => {
+    if (S.home) {   // changed their mind: carry on with the same email
+      S.done = S.home = false; S.final = null; lastTick = performance.now();
+      ta.readOnly = false; $('#winModal').hidden = true;
+      save(); evaluate(false);
+      toast('Back to your desk. Same email, same clock.', 'priya');
+      return;
+    }
     // GamePix: an ad may show between rounds (never mid-puzzle).
     if (GPX && gpxReady) { const b = e.currentTarget; if (b.disabled) return; b.disabled = true; try { await GPX.ads.interstitial(); } catch (err) {} b.disabled = false; }
     const keepFinal = S.final;
@@ -427,6 +480,7 @@
   $('#helpBtn').addEventListener('click', () => { $('#introModal').hidden = false; $('#startBtn').textContent = 'Back to it ✏️'; });
   let restartArmed = -Infinity;
   $('#restartBtn').addEventListener('click', () => {
+    if (S.home) { showWin(); return; }
     if (S.done && !S.practice) { toast('Already sent today. Try <b>Practice again</b> from the results.', 'priya'); showWin(); return; }
     // Tap twice instead of a browser confirm() popup (game portals forbid system popups).
     if (performance.now() - restartArmed > 3000) { restartArmed = performance.now(); toast('Tap <b>↻</b> again to start over. Your text and approvers reset; the timer keeps running.', 'priya', 2800); return; }
@@ -461,6 +515,22 @@
   if (vv) { vv.addEventListener('resize', fitViewport); vv.addEventListener('scroll', fitViewport); }
   window.addEventListener('resize', fitViewport);
   fitViewport();
+
+  // ---------- today's difficulty ----------
+  const chillies = '🌶️'.repeat(ctx.v.level);
+  $('#todayLine').innerHTML = `<b>Today: ${ctx.v.label} ${chillies}</b><br>New rules every day. Mondays are gentle, Thursdays are brutal.`;
+  $('#dailyNo').title = `${ctx.v.label}, difficulty ${ctx.v.level} of 3`;
+
+  // ---------- Christmas look ----------
+  if (html.classList.contains('xmas')) {
+    const snow = document.createElement('div'); snow.className = 'snow'; snow.setAttribute('aria-hidden', 'true');
+    for (let k = 0; k < 22; k++) {
+      const f = document.createElement('i'), z = 4 + (k * 7) % 7;
+      f.style.cssText = `left:${(k * 37) % 100}%;width:${z}px;height:${z}px;animation-duration:${9 + (k * 5) % 9}s;animation-delay:-${(k * 3.7) % 18}s`;
+      snow.appendChild(f);
+    }
+    document.body.prepend(snow);
+  }
 
   // ---------- boot ----------
   ta.value = S.done && S.final ? S.final.text : S.text;

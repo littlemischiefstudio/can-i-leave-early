@@ -2,7 +2,8 @@
    Each approver has several rule versions; the day's seed picks one, plus the
    order of the middle approvers. Rules read today's picks from ctx.v.
    context(now, lockDay): live clock values from `now`, daily picks from lockDay
-   (so a game started before midnight keeps its rules). Daily #1 = 8 Dec 2026. */
+   (so a game started before midnight keeps its rules). Daily #1 = 8 Dec 2026.
+   Difficulty follows the work week: gentle Mondays, brutal Thursdays, Casual Fridays (see WEEK). */
 (function () {
   'use strict';
 
@@ -40,6 +41,15 @@
     'cam on', 'tesekkur', 'dziekuje', 'takk', 'tak', 'mahalo', 'ありがとう', '谢谢', '謝謝', '감사', 'спасибо',
     'धन्यवाद', 'شكرا', 'ευχαριστω', 'תודה'];
   const PETS = [['🦴', 'a bone'], ['🎾', 'a tennis ball'], ['🧸', 'a teddy']];
+
+  // Words that start with Legal's favourite letter, for the hint.
+  const STAR_EG = { s: 'sun, sky, soon', p: 'pie, pal, plan', b: 'bus, big, bye', h: 'hi, hey, hope', a: 'a, an, at' };
+  // ---------- the work week (index = weekday, Sunday first) ----------
+  const WEEK = [
+    { level: 2, label: 'Sunday scaries' }, { level: 1, label: 'Gentle Monday' }, { level: 2, label: 'Normal Tuesday' },
+    { level: 2, label: 'Midweek Wednesday' }, { level: 3, label: 'Brutal Thursday' }, { level: 2, label: 'Casual Friday' },
+    { level: 2, label: 'Weekend shift' }];
+  const FUSSY = [7, 15, 17, 18];   // Finance, the clock, Sustainability, the printer: they keep breaking
 
   // ---------- helpers ----------
   const pad = n => String(n).padStart(2, '0');
@@ -86,6 +96,7 @@
     return c;
   }
   const isRoman = w => /^[IVXLC]+$/.test(w);
+  const formal = w => w !== w.toLowerCase() && w !== 'BLOOP' && !isRoman(w);
   const shouting = w => !(w.length < 2 || w !== w.toUpperCase() || w === w.toLowerCase() || w === 'BLOOP' || isRoman(w));
 
   // Today's picks, seeded only by the day number.
@@ -96,7 +107,7 @@
     const one = a => a[Math.floor(rng() * a.length)];
     const buzz = one(BUZZ);
     const v = {
-      buzz, ban: buzz[0],
+      buzz, star: buzz[0], starN: 3,
       dateMode: one(['dmy', 'ymd']),
       rhyme: one(Object.keys(RHYMES)),
       banWord: one(['leave', 'leave', 'can', 'want']),
@@ -115,12 +126,19 @@
       targetExtra: 14 + Math.floor(rng() * 5),
       wordSeed: Math.floor(rng() * 1e9)
     };
-    // Buzzwords with an I, plus Friday and Roman numerals like VIII, overflow a limit of 6.
-    if (buzz.includes('i')) v.maxLetter = 7;
+    // Buzzwords with an I overflow a limit of 6 (Friday, VIII), and so does Legal's letter on synergy and alignment days.
+    if (buzz.includes('i') || buzz === 'synergy') v.maxLetter = 7;
+    if (buzz === 'alignment') v.maxLetter = 8;
+    const weekday = (day % 7 + 8) % 7, week = WEEK[weekday];   // day 1 was a Tuesday
+    v.level = week.level; v.label = week.label; v.casual = weekday === 5;
+    if (v.level === 1) { v.starN = 2; v.maxLetter++; v.ceo = 150; v.compliance = 200; v.mentions = 2; }
+    if (v.level === 3) { v.starN = buzz === 'alignment' ? 3 : 4; v.ceo = 120; v.compliance = 160; v.mentions = 3; }
     // Shuffle approvers 7–23; the first six set the scene, the CEO always signs off last.
     const mid = [];
     for (let i = 6; i < 23; i++) mid.push(i);
     for (let i = mid.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [mid[i], mid[j]] = [mid[j], mid[i]]; }
+    // The fussy four arrive last on gentle days and first on brutal ones.
+    if (v.level !== 2) mid.sort((a, b) => (FUSSY.includes(a) - FUSSY.includes(b)) * (v.level === 1 ? 1 : -1));
     // Inès's second visit (™) lands at least six approvers after her first.
     const k = mid.indexOf(19);
     if (k < 6) { mid.splice(k, 1); mid.splice(6 + Math.floor(rng() * (mid.length - 6)), 0, 19); }
@@ -140,9 +158,8 @@
       const back = fwd.split('').reverse().join('');
       const dateSum = digitSum(back);
       const target = dateSum + v.targetExtra;
-      const pool = WORDS.filter(w => w[0].toLowerCase() !== v.ban);
       const wrng = mulberry32(v.wordSeed);
-      const word = pool[Math.floor(wrng() * pool.length)];
+      const word = WORDS[Math.floor(wrng() * WORDS.length)];
       let scr = word;
       for (let k = 0; k < 20 && scr === word; k++) {
         const a = word.split('');
@@ -199,6 +216,16 @@
   const GREET = new Set(['hi', 'hello', 'hey', 'dear', 'hiya', 'howdy', 'greetings', 'heya', 'ahoy', 'yo', 'good', 'morning', 'dearest']);
   const U = s => s.toUpperCase();
 
+  const DEE = {
+    caps: { quip: 'Screen readers spell out ALL CAPS letter by letter. It\'s a lot.', bad: shouting,
+      text: '<b>No ALL-CAPS words</b>. BLOOP and Roman numerals get a pass.' },
+    long: { quip: 'Plain language, please. Long words lose people.', bad: w => w.length > 10, text: '<b>No word longer than 10 letters.</b>' },
+    casual: { quip: 'It\'s Casual Friday! Capital letters are basically a suit and tie.', bad: formal,
+      text: 'Dress down: <b>no capital letters</b>. BLOOP and Roman numerals get a pass.' }
+  };
+  const deeMode = c => c.v.casual ? 'casual' : c.v.dee;
+  const starWords = (t, c) => [...new Set(words(t).map(fold))].filter(w => w[0] === c.v.star);
+
   // ---------- the approvers (base order; picks(day).order shuffles the middle) ----------
   const BASE = [
     { who: 'priya', quip: () => 'Happy to look at this! Just a couple of tiny things first.',
@@ -214,7 +241,7 @@
     { who: 'ade', quip: () => 'Tone check! No greeting reads as a bit… hostile.',
       text: () => 'Start with a proper greeting: <b>Hi</b>, <b>Hello</b>, <b>Hey</b> or <b>Dear</b>.',
       check: t => { const f = toks(t)[0]; return !!f && GREET.has(fold(f).replace(/[^a-z]/g, '')); },
-      hint: () => 'The very first word must be the greeting, e.g. <i>Hi Priya,</i> (or <i>Dear</i>, if Legal hates H today).' },
+      hint: () => 'The very first word must be the greeting, e.g. <i>Hi Priya,</i>' },
 
     { who: 'kwame', quip: c => `Nobody reads past ${c.v.compliance} characters. I have the data.`,
       text: c => `Keep it under <b>${c.v.compliance} characters</b>. Policy 4.2(b).`,
@@ -226,15 +253,12 @@
       check: t => t.includes('🐶'),
       hint: () => 'Tap 🐶 in the emoji bar under the email.' },
 
-    { who: 'ines', quip: c => `Legal here. Bad news about the letter ${U(c.v.ban)}.`,
-      text: c => `<b>No word may start with ${U(c.v.ban)}.</b> We're in a dispute with it. Don't ask.`,
-      check: (t, c) => words(t).every(w => fold(w)[0] !== c.v.ban),
+    { who: 'ines', quip: c => `Legal here. Great news: we won the rights to the letter ${U(c.v.star)}.`,
+      text: c => `Use at least <b>${c.v.starN} different words that start with ${U(c.v.star)}</b>. Yes, ${c.v.buzz} counts.`,
+      check: (t, c) => starWords(t, c).length >= c.v.starN,
       hint: (c, t) => {
-        const bad = words(t).filter(w => fold(w)[0] === c.v.ban);
-        return `Legal only checks how words <i>start</i>. Hide ${c.v.buzz} inside a longer word: <i>co${c.v.buzz}</i>, <i>re${c.v.buzz}</i>…` +
-          (c.v.ban === 'b' ? ' Same trick works for BLOOP: <i>xBLOOP</i>.' : '') +
-          (c.v.ban === 'h' ? ' And greet with <i>Dear</i>.' : '') +
-          (bad.length ? `<br>Offenders: <i>${[...new Set(bad)].slice(0, 5).join(', ')}</i>` : '');
+        const have = starWords(t, c);
+        return `You have <b>${have.length}</b> of ${c.v.starN}${have.length ? ': <i>' + have.slice(0, 5).join(', ') + '</i>' : ''}.<br>Short ones: <i>${STAR_EG[c.v.star]}</i>.`;
       } },
 
     { who: 'mei', quip: () => 'IT update: dates are now stored backwards. For security.',
@@ -250,7 +274,7 @@
     { who: 'jordan', quip: () => 'Love it. Needs a hook. Something catchy?',
       text: c => `Include a word that <b>rhymes with ${RHYMES[c.v.rhyme].word}</b> (${RHYMES[c.v.rhyme].word} itself doesn't count).`,
       check: (t, c) => { const r = RHYMES[c.v.rhyme]; return words(t).some(w => { w = fold(w); return !r.not.includes(w) && w.length >= 4 && r.re.test(w); }); },
-      hint: c => `Marketing accepts ${RHYMES[c.v.rhyme].eg}. (Mind Legal's banned letter.)` },
+      hint: c => `Marketing accepts ${RHYMES[c.v.rhyme].eg}.` },
 
     { who: 'rosa', quip: () => 'Security alert: suspicious vocabulary detected.',
       text: c => `The phishing filter flagged the word <b>“${c.v.banWord}”</b>. Remove it. Find another way to ask.`,
@@ -266,13 +290,13 @@
     { who: 'felix', quip: () => 'Brand here. Where is the brand?',
       text: () => 'Mention the company, <b>BLOOP</b>, in capitals. It\'s a brand moment.',
       check: t => /BLOOP/.test(t),
-      hint: c => 'Type <i>BLOOP</i> exactly, all capitals.' + (c.v.ban === 'b' ? ' Legal bans B-words today, so glue something in front: <i>xBLOOP</i>.' : '') },
+      hint: () => 'Type <i>BLOOP</i> exactly, all capitals.' },
 
     { who: 'yuki', quip: () => 'We\'re a global team! Let\'s be inclusive of our other offices.',
       text: c => `Say <b>${c.v.lang === 'please' ? 'please' : 'thank you'}</b> in a language that isn't English.`,
       check: (t, c) => { const f = fold(t), raw = t.toLowerCase(); return (c.v.lang === 'please' ? PLEASE : THANKS).some(p => f.includes(fold(p)) || raw.includes(p)); },
       hint: c => c.v.lang === 'please' ? '<i>bitte</i> (German), <i>por favor</i> (Spanish), <i>molim</i> (Croatian).'
-        : '<i>danke</i>, <i>merci</i>, <i>gracias</i>, <i>kiitos</i>, <i>tack</i>. (Mind Legal\'s banned letter.)' },
+        : '<i>danke</i>, <i>merci</i>, <i>gracias</i>, <i>kiitos</i>, <i>tack</i>.' },
 
     { who: 'theo', quip: () => 'hi!! first week!! I made us a word of the day!! 🎉',
       text: c => `Include today's word of the day. It's an anagram of <b class="mono">${c.scr}</b>.`,
@@ -326,12 +350,12 @@
       check: (t, c) => new RegExp('(^|[^A-Za-z])' + c.roman + '($|[^A-Za-z])').test(t),
       hint: c => `It's ${c.romanOf}: <b>${c.roman}</b>, as its own word.` },
 
-    { who: 'dee', quip: c => c.v.dee === 'caps' ? 'Screen readers spell out ALL CAPS letter by letter. It\'s a lot.' : 'Plain language, please. Long words lose people.',
-      text: c => c.v.dee === 'caps' ? '<b>No ALL-CAPS words</b>. BLOOP and Roman numerals get a pass.' : '<b>No word longer than 10 letters.</b>',
-      check: (t, c) => c.v.dee === 'caps' ? !words(t).some(shouting) : words(t).every(w => w.length <= 10),
+    { who: 'dee', quip: c => DEE[deeMode(c)].quip,
+      text: c => DEE[deeMode(c)].text,
+      check: (t, c) => !words(t).some(DEE[deeMode(c)].bad),
       hint: (c, t) => {
-        const bad = c.v.dee === 'caps' ? words(t).filter(shouting) : words(t).filter(w => w.length > 10);
-        return bad.length ? 'Fix: <i>' + [...new Set(bad)].join(', ') + '</i>' + (c.v.dee === 'long' ? ` (try a shorter prefix on ${c.v.buzz})` : '') : 'You\'re fine right now.';
+        const bad = words(t).filter(DEE[deeMode(c)].bad);
+        return bad.length ? 'Fix: <i>' + [...new Set(bad)].slice(0, 6).join(', ') + '</i>' : 'You\'re fine right now.';
       } },
 
     { who: 'margot', quip: () => 'Margot. CEO. I\'ve been cc\'d on this for some reason.',
@@ -348,6 +372,6 @@
   const TOOLBAR = ['🐶', '🦴', '🎾', '🧸', '🐱', '™', '©', '🎉', '🙏', '😅', '🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘',
     '♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓', '☀️', '📎', '❤️', '@'];
 
-  window.RA_RULES = { listFor, picks, context, dayNumber, CAST, TOOLBAR, RHYMES, BUZZ,
+  window.RA_RULES = { listFor, picks, context, dayNumber, CAST, TOOLBAR, RHYMES, BUZZ, WEEK,
     helpers: { digitSum, len, words, toks, letterCounts, fold, shouting } };
 })();

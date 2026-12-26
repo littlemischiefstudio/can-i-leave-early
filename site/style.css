@@ -534,3 +534,36 @@ html.chat.short #mail { height: 60px; min-height: 60px; }
 .tpl-link { display: none; }
 html.chat .tpl-link { display: block; margin: 8px 0 0; }
 .tpl-link a { color: var(--ink); font-weight: 900; }
+
+/* ---------- go home button and result ---------- */
+.home-btn {
+  margin-left: auto; font: 800 14px/1 var(--display); padding: 7px 12px; border-radius: 99px; cursor: pointer;
+  border: 2.5px solid var(--ink); background: var(--paper); color: var(--ink); box-shadow: 0 3px 0 var(--ink); white-space: nowrap;
+}
+.home-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.home .win-stamp { color: var(--cobalt); border-color: var(--cobalt); }
+.home .final-mail { display: none; }
+#homeModal .modal { text-align: center; }
+html.fit .thread-sub { display: none; }
+html.fit .thread-head { flex-wrap: nowrap; align-items: center; }
+html.fit .home-btn { padding: 5px 10px; font-size: 13px; }
+
+/* ---------- Christmas look (html.xmas, 1 Dec to 1 Jan; set in index.html) ---------- */
+html.xmas body { background-color: #14694a; background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .2) 1.6px, transparent 0); }
+html.xmas .topbar { background: #d62839; }
+html.xmas .topbar::after {   /* fairy lights */
+  content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 12px; pointer-events: none;
+  background: radial-gradient(circle at 12px 6px, #ffe45c 4px, var(--ink) 4.5px 6px, transparent 6.5px),
+    radial-gradient(circle at 36px 6px, #7fe3ff 4px, var(--ink) 4.5px 6px, transparent 6.5px),
+    radial-gradient(circle at 60px 6px, #ff8fc0 4px, var(--ink) 4.5px 6px, transparent 6.5px);
+  background-size: 72px 12px;
+}
+html.xmas .thread-head h2 { color: #fff; text-shadow: 2px 2px 0 var(--ink); }
+html.xmas .thread-sub, html.xmas .waiting { color: #fff; opacity: .95; }
+html.xmas .foot-about { color: #fff; }
+html.xmas .foot-about h2, html.xmas .foot-about p { color: #fff; text-shadow: none; }
+#app { position: relative; z-index: 1; }
+.snow { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; opacity: .8; animation: snowfall linear infinite; }
+@keyframes snowfall { to { transform: translate(28px, calc(100vh + 24px)); } }
+@media (prefers-reduced-motion: reduce) { .snow { display: none; } }

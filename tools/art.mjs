@@ -22,7 +22,7 @@ const ENVELOPE = (px, fill) => '<svg viewBox="0 0 64 64" style="width:' + px + '
 
 await send('Page.enable'); await send('Runtime.enable');
 await size(1200, 630);
-await send('Page.navigate', { url: 'file://' + path.join(ROOT, 'index.html') + '?day=1' });
+await send('Page.navigate', { url: 'file://' + path.join(ROOT, 'index.html') + '?day=1&xmas=0' });
 for (let i = 0; i < 40 && !(await ev("document.readyState==='complete' && !!window.RA").catch(() => false)); i++) await sleep(250);
 await ev('document.fonts.ready.then(()=>1)'); await sleep(400);
 
@@ -42,7 +42,7 @@ await ev(`(() => {
       '<p style="font-weight:900;font-size:20px;margin:18px 0 0;opacity:.75">A daily puzzle by Little Mischief Studio</p>' +
     '</div>' +
     '<div style="display:flex;flex-direction:column;gap:22px;align-items:flex-end">' +
-      card('ines', 'Inès Duarte', 'Legal', '<b>No word may start with S.</b> Don\\'t ask.', false, 2) +
+      card('ines', 'Inès Duarte', 'Legal', 'Use <b>3 words that start with S</b>.', false, 2) +
       card('biscuit', 'Biscuit', 'The CEO\\'s dog', 'Email must contain <b>🐶</b>.', true, -1.5) +
       card('tick', 'Tick', 'The wall clock', 'Include the <b>current minute</b>. It changes. So must you.', false, 1.5) +
       card('olu', 'Olu Adeyemi', 'Finance', 'All the <b>digits</b> must add up to exactly <b>38</b>.', true, -2) +

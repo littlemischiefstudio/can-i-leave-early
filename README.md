@@ -36,7 +36,8 @@ In `site/js/game.js`, the game only talks to GamePix when the SDK is present:
 To test locally, open `dist/gamepix/play/index.html?gpx_inspector=1` through `tools/serve.py`, or any local server.
 
 ## Tools
-- `tools/solve.js`: checks that every day for the next 2 years can be solved (`node tools/solve.js`, about 5 minutes).
+- `tools/solve.js`: checks that every day for the next 2 years can be solved (`node tools/solve.js`). To split it up, run ranges at the same time, for example `FROM=366 node tools/solve.js 730`.
+- Difficulty follows the weekday (`WEEK` in `site/js/rules.js`). The Christmas look shows from 1 December to 1 January; add `?xmas=1` or `?xmas=0` to preview it.
 - `tools/art.mjs`: re-renders `share.png` and the app icon with headless Chrome.
 - `tools/build.py`: makes the itch.io zip in `dist/itch/`.
 
